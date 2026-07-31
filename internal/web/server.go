@@ -19,7 +19,6 @@ import (
 	"github.com/edsuwarna/f1-data-ingestion/internal/notifier"
 	"github.com/edsuwarna/f1-data-ingestion/internal/scheduler"
 	"github.com/edsuwarna/f1-data-ingestion/internal/sync"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type Server struct {
@@ -142,12 +141,11 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 
 	userMatch := subtle.ConstantTimeCompare([]byte(username), []byte(s.cfg.DashboardUser)) == 1
 	passMatch := false
-	if s.cfg.DashboardPassBcrypt == "" {
-		// No password hash configured — reject all logins for safety
+	if s.cfg.DashboardPass == "" {
+		// No password configured — reject all logins for safety
 		passMatch = false
 	} else {
-		err := bcrypt.CompareHashAndPassword([]byte(s.cfg.DashboardPassBcrypt), []byte(password))
-		passMatch = err == nil
+		passMatch = subtle.ConstantTimeCompare([]byte(password), []byte(s.cfg.DashboardPass)) == 1
 	}
 
 	if !userMatch || !passMatch {

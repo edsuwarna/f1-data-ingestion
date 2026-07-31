@@ -27,7 +27,7 @@ type Config struct {
 
 	SQLitePath       string
 	DashboardUser    string
-	DashboardPassBcrypt string
+	DashboardPass    string
 }
 
 func Load() *Config {
@@ -52,7 +52,7 @@ func Load() *Config {
 		SyncYear:       year,
 		SQLitePath:     getEnv("SQLITE_PATH", "/data/ingester.db"),
 		DashboardUser:  getEnv("DASHBOARD_USER", "f1admin"),
-		DashboardPassBcrypt: getEnv("DASHBOARD_PASS_HASH", ""),
+		DashboardPass:  getEnv("DASHBOARD_PASS", ""),
 	}
 }
 
