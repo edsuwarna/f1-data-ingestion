@@ -2,7 +2,9 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -49,21 +51,24 @@ func (s *Server) routes() {
 	mux := http.NewServeMux()
 
 	// Public (no auth)
-	mux.HandleFunc("/logs/stream", s.basicAuth(s.handleSSE))
+	mux.HandleFunc("/login", s.handleLoginPage)
+	mux.HandleFunc("/login/submit", s.handleLoginSubmit)
+	mux.HandleFunc("/logout", s.handleLogout)
+	mux.HandleFunc("/logs/stream", s.requireAuth(s.handleSSE))
 
 	// Auth-protected pages
-	mux.HandleFunc("/", s.basicAuth(s.handleDashboard))
-	mux.HandleFunc("/status", s.basicAuth(s.handleStatus))
-	mux.HandleFunc("/tables", s.basicAuth(s.handleTables))
-	mux.HandleFunc("/history", s.basicAuth(s.handleHistory))
-	mux.HandleFunc("/settings", s.basicAuth(s.handleSettings))
-	mux.HandleFunc("/sync", s.basicAuth(s.handleSync))
-	mux.HandleFunc("/resync/", s.basicAuth(s.handleResync))
+	mux.HandleFunc("/", s.requireAuth(s.handleDashboard))
+	mux.HandleFunc("/status", s.requireAuth(s.handleStatus))
+	mux.HandleFunc("/tables", s.requireAuth(s.handleTables))
+	mux.HandleFunc("/history", s.requireAuth(s.handleHistory))
+	mux.HandleFunc("/settings", s.requireAuth(s.handleSettings))
+	mux.HandleFunc("/sync", s.requireAuth(s.handleSync))
+	mux.HandleFunc("/resync/", s.requireAuth(s.handleResync))
 
 	// Settings API
-	mux.HandleFunc("/settings/notify", s.basicAuth(s.handleNotifySave))
-	mux.HandleFunc("/settings/notify/test", s.basicAuth(s.handleNotifyTest))
-	mux.HandleFunc("/settings/db", s.basicAuth(s.handleDBSave))
+	mux.HandleFunc("/settings/notify", s.requireAuth(s.handleNotifySave))
+	mux.HandleFunc("/settings/notify/test", s.requireAuth(s.handleNotifyTest))
+	mux.HandleFunc("/settings/db", s.requireAuth(s.handleDBSave))
 
 	// Static files
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("/static"))))
@@ -93,34 +98,101 @@ func (s *Server) Start(ctx context.Context) error {
 
 // ─── Auth ───
 
-func (s *Server) basicAuth(next http.HandlerFunc) http.HandlerFunc {
+const sessionCookie = "f1_session"
+
+func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user, pass, ok := r.BasicAuth()
+		cookie, err := r.Cookie(sessionCookie)
+		if err != nil {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		_, ok := s.sqlite.GetSession(cookie.Value)
 		if !ok {
-			w.Header().Set("WWW-Authenticate", `Basic realm="F1 Ingester"`)
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
-
-		userMatch := subtle.ConstantTimeCompare([]byte(user), []byte(s.cfg.DashboardUser)) == 1
-		passMatch := false
-		if s.cfg.DashboardPassBcrypt == "" {
-			// No password hash configured — reject ALL access for safety
-			// (except allow if user is also empty — dev mode)
-			passMatch = user == "" && pass == ""
-		} else {
-			err := bcrypt.CompareHashAndPassword([]byte(s.cfg.DashboardPassBcrypt), []byte(pass))
-			passMatch = err == nil
-		}
-
-		if !userMatch || !passMatch {
-			w.Header().Set("WWW-Authenticate", `Basic realm="F1 Ingester"`)
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
-			return
-		}
-
 		next(w, r)
 	}
+}
+
+func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
+	// Already logged in? Go to dashboard
+	if cookie, err := r.Cookie(sessionCookie); err == nil {
+		if _, ok := s.sqlite.GetSession(cookie.Value); ok {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+	}
+
+	html := loginPage
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprint(w, html)
+}
+
+func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+
+	r.ParseForm()
+	username := r.FormValue("username")
+	password := r.FormValue("password")
+
+	userMatch := subtle.ConstantTimeCompare([]byte(username), []byte(s.cfg.DashboardUser)) == 1
+	passMatch := false
+	if s.cfg.DashboardPassBcrypt == "" {
+		// No password hash configured — reject all logins for safety
+		passMatch = false
+	} else {
+		err := bcrypt.CompareHashAndPassword([]byte(s.cfg.DashboardPassBcrypt), []byte(password))
+		passMatch = err == nil
+	}
+
+	if !userMatch || !passMatch {
+		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		return
+	}
+
+	// Create session
+	token := generateToken()
+	expiresAt := time.Now().Add(24 * time.Hour)
+	if err := s.sqlite.CreateSession(token, username, expiresAt); err != nil {
+		http.Error(w, "Session error", http.StatusInternalServerError)
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Expires:  expiresAt,
+	})
+
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if cookie, err := r.Cookie(sessionCookie); err == nil {
+		s.sqlite.DeleteSession(cookie.Value)
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		MaxAge:   -1,
+	})
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
+}
+
+func generateToken() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }
 
 // ─── Dashboard ───

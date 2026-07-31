@@ -56,6 +56,50 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .ft{margin-top:40px;padding-top:16px;border-top:1px solid var(--border);text-align:center;font-size:10px;color:var(--text3);padding-bottom:20px}
 </style>`
 
+const loginPage = `<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Sign in — F1 Ingester</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--card:#161b22;--border:#30363d;--text:#e6edf3;--text2:#8b949e;--text3:#6e7681;--gold:#f0a500;--gold-dim:#c88800;--r:8px;--rl:12px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.login-card{width:380px;background:var(--card);border:1px solid var(--border);border-radius:var(--rl);padding:32px}
+.logo{width:40px;height:40px;border-radius:8px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--bg);margin-bottom:20px}
+h2{font-size:18px;font-weight:600;margin-bottom:4px}
+p{font-size:13px;color:var(--text2);margin-bottom:20px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:4px}
+.field input{width:100%;padding:10px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:14px;font-family:inherit;outline:none;transition:border .15s}
+.field input:focus{border-color:var(--gold)}
+.pw-wrap{position:relative}
+.pw-wrap input{width:100%;padding:10px 40px 10px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:14px;font-family:inherit;outline:none}
+.pw-wrap input:focus{border-color:var(--gold)}
+.pw-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:var(--text3);cursor:pointer;padding:4px;font-size:13px;line-height:1}
+.btn{width:100%;padding:10px;border-radius:var(--r);background:var(--gold);color:var(--bg);border:none;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;margin-top:4px;transition:background .15s}
+.btn:hover{background:var(--gold-dim)}
+.error{background:rgba(248,81,73,0.12);color:#f85149;border:1px solid rgba(248,81,73,0.2);padding:8px 12px;border-radius:var(--r);font-size:12px;margin-bottom:12px;display:none}
+</style></head>
+<body>
+<div class="login-card">
+<div class="logo">F1</div>
+<h2>Sign in</h2>
+<p>Sign in to the F1 Ingester dashboard</p>
+<div id="err" class="error"></div>
+<form action="/login/submit" method="post">
+<div class="field"><label>Username</label><input type="text" name="username" placeholder="Username" required/></div>
+<div class="field"><label>Password</label>
+<div class="pw-wrap"><input type="password" name="password" id="pw" placeholder="Password" required/><button type="button" class="pw-toggle" onclick="togglePw()">👁</button></div>
+</div>
+<button class="btn" type="submit">Sign in →</button>
+</form>
+</div>
+<script>
+function togglePw(){var f=document.getElementById('pw');var b=event.target;if(f.type==='password'){f.type='text';b.textContent='🙈'}else{f.type='password';b.textContent='👁'}}
+</script>
+</body></html>`
+
 const topHTML = `<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>F1 Ingester</title>

@@ -27,3 +27,7 @@ Thumbs.db
 
 # Temp
 /tmp/
+
+# Local data (SQLite)
+/data/
+data/

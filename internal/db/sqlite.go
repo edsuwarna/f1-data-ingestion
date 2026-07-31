@@ -60,11 +60,44 @@ func (s *SQLiteStore) migrate() error {
 		key TEXT PRIMARY KEY,
 		value TEXT NOT NULL
 	);
+	CREATE TABLE IF NOT EXISTS sessions (
+		token TEXT PRIMARY KEY,
+		username TEXT NOT NULL,
+		expires_at TEXT NOT NULL,
+		created_at TEXT NOT NULL
+	);
 	CREATE INDEX IF NOT EXISTS idx_sync_meeting ON sync_history(meeting_key);
 	CREATE INDEX IF NOT EXISTS idx_log_ts ON activity_log(timestamp);
 	`
 	_, err := s.db.Exec(sql)
 	return err
+}
+
+// ---- Sessions (login) ----
+
+func (s *SQLiteStore) CreateSession(token, username string, expiresAt time.Time) error {
+	_, err := s.db.Exec("INSERT INTO sessions (token, username, expires_at, created_at) VALUES (?, ?, ?, ?)",
+		token, username, expiresAt.UTC().Format(time.RFC3339), time.Now().UTC().Format(time.RFC3339))
+	return err
+}
+
+func (s *SQLiteStore) GetSession(token string) (string, bool) {
+	var username, expiresAt string
+	err := s.db.QueryRow("SELECT username, expires_at FROM sessions WHERE token=?", token).Scan(&username, &expiresAt)
+	if err != nil {
+		return "", false
+	}
+	t, err := time.Parse(time.RFC3339, expiresAt)
+	if err != nil || time.Now().UTC().After(t) {
+		// expired — clean up
+		s.db.Exec("DELETE FROM sessions WHERE token=?", token)
+		return "", false
+	}
+	return username, true
+}
+
+func (s *SQLiteStore) DeleteSession(token string) {
+	s.db.Exec("DELETE FROM sessions WHERE token=?", token)
 }
 
 // ---- Sync History ----
