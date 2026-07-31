@@ -53,6 +53,17 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 .fl-l{font-size:12px;font-weight:500;color:var(--text2);display:block;margin-bottom:4px}
 .fl input{width:100%;padding:8px 12px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:13px;font-family:inherit;outline:none}
 .fl input:focus{border-color:var(--gold)}
+.btn-xs{padding:2px 6px;font-size:10px;border-radius:4px}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{padding:7px 16px;font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.3px;text-align:left;background:var(--bg3);border-bottom:1px solid var(--border)}
+.tbl td{padding:7px 16px;font-size:12px;border-bottom:1px solid var(--border)}
+.tbl tr:hover{background:var(--hover)}
+.tab-bar{display:flex;border-bottom:1px solid var(--border);padding:0 16px}
+.tab{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:13px;color:var(--text2);cursor:default;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.a{color:var(--gold);border-bottom-color:var(--gold)}
+.tab-c{font-size:10px;padding:1px 5px;border-radius:4px;font-weight:500}
+.tab-c.g{background:var(--green-bg);color:var(--green)}
+.tab-c.r{background:rgba(248,81,73,0.12);color:var(--red)}
 .ft{margin-top:40px;padding-top:16px;border-top:1px solid var(--border);text-align:center;font-size:10px;color:var(--text3);padding-bottom:20px}
 </style>`
 
@@ -109,14 +120,14 @@ const topHTML = `<!DOCTYPE html>
 const sidebarHTML = `<aside class="s">
   <div class="s-b"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" width="28" height="28"><rect x="2" y="2" width="14" height="14" rx="3" fill="#f0a500"/><rect x="20" y="2" width="14" height="14" rx="3" fill="#f0a500" opacity="0.35"/><rect x="2" y="20" width="14" height="14" rx="3" fill="#f0a500" opacity="0.35"/><rect x="20" y="20" width="14" height="14" rx="3" fill="#f0a500"/><path d="M0 44 L28 44" stroke="#f0a500" stroke-width="3" stroke-linecap="round"/><path d="M0 48 L28 48" stroke="#f0a500" stroke-width="3" stroke-linecap="round"/></svg>Ingester</div>
   <div class="s-g">Overview</div>
-  <a class="s-i a"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 1.75C2 .784 2.784 0 3.75 0h8.5C13.216 0 14 .784 14 1.75v12.5A1.75 1.75 0 0112.25 16h-8.5A1.75 1.75 0 012 14.25V1.75zM3.75 1a.25.25 0 00-.25.25v12.5c0 .138.112.25.25.25h8.5a.25.25 0 00.25-.25V1.75a.25.25 0 00-.25-.25h-3.5z"/><path d="M5 3.5h6v1H5v-1zm0 3h6v1H5v-1zm0 3h4v1H5v-1z"/></svg>Dashboard</a>
-  <a class="s-i"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 1.75A.75.75 0 011.75 1h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5A.75.75 0 011 4.25v-2.5zm5 0A.75.75 0 016.75 1h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5A.75.75 0 016 4.25v-2.5zm5 0a.75.75 0 01.75-.75h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5a.75.75 0 01-.75-.75v-2.5zm-10 5a.75.75 0 01.75-.75h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5A.75.75 0 011 9.25v-2.5zm5 0a.75.75 0 01.75-.75h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5a.75.75 0 01-.75-.75v-2.5zm5 0a.75.75 0 01.75-.75h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5a.75.75 0 01-.75-.75v-2.5z"/></svg>Tables</a>
-  <a class="s-i"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h2.5C5.216 1 6 1.784 6 2.75v2.5C6 6.216 5.216 7 4.25 7h-2.5A1.75 1.75 0 010 5.25v-2.5zm6 0C6 1.784 6.784 1 7.75 1h2.5c.966 0 1.75.784 1.75 1.75v2.5c0 .966-.784 1.75-1.75 1.75h-2.5A1.75 1.75 0 016 5.25v-2.5zm6 0c0-.966.784-1.75 1.75-1.75h2.5c.966 0 1.75.784 1.75 1.75v2.5c0 .966-.784 1.75-1.75 1.75h-2.5A1.75 1.75 0 0112 5.25v-2.5z"/></svg>Meetings</a>
-  <a class="s-i"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 0a2 2 0 00-2 2v7a2 2 0 002 2h2v2h-.5a.5.5 0 000 1H10a.5.5 0 000-1H9.5v-2H14a2 2 0 002-2V2a2 2 0 00-2-2H2z"/></svg>Logs</a>
+  <a class="s-i" href="/"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 1.75C2 .784 2.784 0 3.75 0h8.5C13.216 0 14 .784 14 1.75v12.5A1.75 1.75 0 0112.25 16h-8.5A1.75 1.75 0 012 14.25V1.75zM3.75 1a.25.25 0 00-.25.25v12.5c0 .138.112.25.25.25h8.5a.25.25 0 00.25-.25V1.75a.25.25 0 00-.25-.25h-3.5z"/><path d="M5 3.5h6v1H5v-1zm0 3h6v1H5v-1zm0 3h4v1H5v-1z"/></svg>Dashboard</a>
+  <a class="s-i" href="/tables"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 1.75A.75.75 0 011.75 1h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5A.75.75 0 011 4.25v-2.5zm5 0A.75.75 0 016.75 1h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5A.75.75 0 016 4.25v-2.5zm5 0a.75.75 0 01.75-.75h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5a.75.75 0 01-.75-.75v-2.5zm-10 5a.75.75 0 01.75-.75h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5A.75.75 0 011 9.25v-2.5zm5 0a.75.75 0 01.75-.75h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5a.75.75 0 01-.75-.75v-2.5zm5 0a.75.75 0 01.75-.75h2.5a.75.75 0 01.75.75v2.5a.75.75 0 01-.75.75h-2.5a.75.75 0 01-.75-.75v-2.5z"/></svg>Tables</a>
+  <a class="s-i" href="/meetings"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h2.5C5.216 1 6 1.784 6 2.75v2.5C6 6.216 5.216 7 4.25 7h-2.5A1.75 1.75 0 010 5.25v-2.5zm6 0C6 1.784 6.784 1 7.75 1h2.5c.966 0 1.75.784 1.75 1.75v2.5c0 .966-.784 1.75-1.75 1.75h-2.5A1.75 1.75 0 016 5.25v-2.5zm6 0c0-.966.784-1.75 1.75-1.75h2.5c.966 0 1.75.784 1.75 1.75v2.5c0 .966-.784 1.75-1.75 1.75h-2.5A1.75 1.75 0 0112 5.25v-2.5z"/></svg>Meetings</a>
+  <a class="s-i" href="/logs"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 0a2 2 0 00-2 2v7a2 2 0 002 2h2v2h-.5a.5.5 0 000 1H10a.5.5 0 000-1H9.5v-2H14a2 2 0 002-2V2a2 2 0 00-2-2H2z"/></svg>Logs</a>
   <div class="s-g" style="margin-top:8px">System</div>
-  <a class="s-i"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0zM8 0a8 8 0 100 16A8 8 0 008 0zM5 8a.5.5 0 01.5-.5h5a.5.5 0 010 1h-5A.5.5 0 015 8z"/></svg>Notifications</a>
-  <a class="s-i"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 110 16A8 8 0 018 0zM7.5 4a.5.5 0 101 0 .5.5 0 00-1 0zm0 3a.5.5 0 101 0 .5.5 0 00-1 0zm0 3a.5.5 0 101 0 .5.5 0 00-1 0z"/></svg>Settings</a>
-  <div class="s-f">v1.0.0</div>
+  <a class="s-i" href="/notifications"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0zM8 0a8 8 0 100 16A8 8 0 008 0zM5 8a.5.5 0 01.5-.5h5a.5.5 0 010 1h-5A.5.5 0 015 8z"/></svg>Notifications</a>
+  <a class="s-i" href="/settings"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 110 16A8 8 0 018 0zM7.5 4a.5.5 0 101 0 .5.5 0 00-1 0zm0 3a.5.5 0 101 0 .5.5 0 00-1 0zm0 3a.5.5 0 101 0 .5.5 0 00-1 0z"/></svg>Settings</a>
+  <div class="s-f">v1.0.0 · <a href="/logout" style="color:var(--text3)">logout</a></div>
 </aside>`
 
 const dashboardPage = topHTML + `<div class="l">` + sidebarHTML + `<main class="m">

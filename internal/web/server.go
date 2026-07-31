@@ -60,6 +60,9 @@ func (s *Server) routes() {
 	mux.HandleFunc("/status", s.requireAuth(s.handleStatus))
 	mux.HandleFunc("/tables", s.requireAuth(s.handleTables))
 	mux.HandleFunc("/history", s.requireAuth(s.handleHistory))
+	mux.HandleFunc("/meetings", s.requireAuth(s.handleMeetings))
+	mux.HandleFunc("/logs", s.requireAuth(s.handleLogs))
+	mux.HandleFunc("/notifications", s.requireAuth(s.handleNotifications))
 	mux.HandleFunc("/settings", s.requireAuth(s.handleSettings))
 	mux.HandleFunc("/sync", s.requireAuth(s.handleSync))
 	mux.HandleFunc("/resync/", s.requireAuth(s.handleResync))
@@ -284,6 +287,85 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "<div class=\"sh\"><span class=\"sh-d %s\"></span><span class=\"sh-m\">%s / %s</span><span class=\"sh-r\">%s rows</span><span class=\"sh-t\">%sms</span></div>",
 			status, sh["meeting_key"], sh["session_key"], sh["rows"], sh["duration_ms"])
 	}
+}
+
+// ─── Meetings Page ───
+
+func (s *Server) handleMeetings(w http.ResponseWriter, r *http.Request) {
+	// Fetch meetings from TimescaleDB
+	rows, err := s.tsdb.Pool().Query(r.Context(), `
+		SELECT m.meeting_key, m.meeting_name, m.location, m.date_start, m.date_end,
+		       (SELECT COUNT(*) FROM sessions s WHERE s.meeting_key = m.meeting_key) as session_count
+		FROM meetings m
+		ORDER BY m.date_start DESC
+		LIMIT 30`)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	defer rows.Close()
+
+	type meeting struct {
+		Key          int
+		Name         string
+		Location     string
+		DateStart    string
+		DateEnd      string
+		SessionCount int
+	}
+	var meetings []meeting
+	for rows.Next() {
+		var m meeting
+		var ds, de string
+		if err := rows.Scan(&m.Key, &m.Name, &m.Location, &ds, &de, &m.SessionCount); err != nil {
+			continue
+		}
+		m.DateStart = ds[:10]
+		m.DateEnd = de[:10]
+		meetings = append(meetings, m)
+	}
+
+	html := s.renderPage(meetingsPage, map[string]interface{}{
+		"Meetings": meetings,
+	})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprint(w, html)
+}
+
+// ─── Logs Page ───
+
+func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
+	html := s.renderPage(logsPage, map[string]interface{}{})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprint(w, html)
+}
+
+// ─── Notifications Page ───
+
+func (s *Server) handleNotifications(w http.ResponseWriter, r *http.Request) {
+	settings, _ := s.sqlite.GetAllSettings()
+	vals := map[string]interface{}{
+		"discord_webhook":  settings["notify_discord_webhook"],
+		"slack_webhook":    settings["notify_slack_webhook"],
+		"telegram_token":   settings["notify_telegram_token"],
+		"telegram_chat_id": settings["notify_telegram_chat_id"],
+		"discord_status":   "not-set",
+		"slack_status":     "not-set",
+		"telegram_status":  "not-set",
+	}
+	if settings["notify_discord_webhook"] != "" {
+		vals["discord_status"] = "connected"
+	}
+	if settings["notify_slack_webhook"] != "" {
+		vals["slack_status"] = "connected"
+	}
+	if settings["notify_telegram_token"] != "" && settings["notify_telegram_chat_id"] != "" {
+		vals["telegram_status"] = "connected"
+	}
+
+	html := s.renderPage(notificationsPage, vals)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprint(w, html)
 }
 
 // ─── Settings Page ───
