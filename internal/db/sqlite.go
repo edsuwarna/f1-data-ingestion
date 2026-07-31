@@ -30,6 +30,8 @@ func NewSQLite(path string) (*SQLiteStore, error) {
 	if err := s.migrate(); err != nil {
 		return nil, fmt.Errorf("sqlite migrate: %w", err)
 	}
+	// Mark any stuck 'running' syncs as interrupted (container restarted mid-sync)
+	s.db.Exec("UPDATE sync_history SET status='error', error_msg='interrupted by restart' WHERE status='running'")
 	return s, nil
 }
 
@@ -38,8 +40,7 @@ func (s *SQLiteStore) Close() {
 }
 
 func (s *SQLiteStore) migrate() error {
-	sql := `
-	CREATE TABLE IF NOT EXISTS sync_history (
+	sql := `	CREATE TABLE IF NOT EXISTS sync_history (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		meeting_key INTEGER NOT NULL,
 		session_key INTEGER,

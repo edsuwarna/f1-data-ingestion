@@ -261,20 +261,38 @@ func (s *Syncer) syncSession(ctx context.Context, sess models.Session, meetingKe
 		}},
 	}
 
+	// Run all tasks concurrently (endpoints are independent)
+	results := make(chan struct {
+		name string
+		n    int
+		err  error
+	}, len(tasks))
+
 	for _, t := range tasks {
-		n, err := t.fn()
-		if err != nil {
-			s.LogActivity(ctx, "warn", fmt.Sprintf("    ⚠ %s: %v", t.name, err))
+		go func(t endpointTask) {
+			n, err := t.fn()
+			results <- struct {
+				name string
+				n    int
+				err  error
+			}{t.name, n, err}
+		}(t)
+	}
+
+	for range tasks {
+		res := <-results
+		if res.err != nil {
+			s.LogActivity(ctx, "warn", fmt.Sprintf("    ⚠ %s: %v", res.name, res.err))
 			continue
 		}
-		if n == 0 {
-			s.LogActivity(ctx, "warn", fmt.Sprintf("    ⚠ %s empty", t.name))
-		} else if n < 100 {
-			s.LogActivity(ctx, "done", fmt.Sprintf("    ✓ %d %s", n, t.name))
+		if res.n == 0 {
+			s.LogActivity(ctx, "warn", fmt.Sprintf("    ⚠ %s empty", res.name))
+		} else if res.n < 100 {
+			s.LogActivity(ctx, "done", fmt.Sprintf("    ✓ %d %s", res.n, res.name))
 		} else {
-			s.LogActivity(ctx, "done", fmt.Sprintf("    ✓ %s", t.name))
+			s.LogActivity(ctx, "done", fmt.Sprintf("    ✓ %s (%d rows)", res.name, res.n))
 		}
-		totalRows += n
+		totalRows += res.n
 	}
 
 	duration := time.Since(startTime)

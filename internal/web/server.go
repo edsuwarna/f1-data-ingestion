@@ -12,29 +12,35 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/edsuwarna/f1-data-ingestion/internal/config"
 	"github.com/edsuwarna/f1-data-ingestion/internal/db"
 	"github.com/edsuwarna/f1-data-ingestion/internal/notifier"
 	"github.com/edsuwarna/f1-data-ingestion/internal/scheduler"
-	"github.com/edsuwarna/f1-data-ingestion/internal/sync"
+	internal_sync "github.com/edsuwarna/f1-data-ingestion/internal/sync"
 )
 
 type Server struct {
 	cfg    *config.Config
 	tsdb   *db.TimescaleStore
 	sqlite *db.SQLiteStore
-	syncer *sync.Syncer
+	syncer *internal_sync.Syncer
 	sched  *scheduler.Scheduler
 	notif  *notifier.Notifier
 	mux    *http.ServeMux
 	srv    *http.Server
 
 	logStream chan string
+
+	// cache untuk row counts (refresh 30s)
+	countsMu    sync.Mutex
+	countsCache map[string]int
+	countsAt    time.Time
 }
 
-func New(cfg *config.Config, tsdb *db.TimescaleStore, sqlite *db.SQLiteStore, syncer *sync.Syncer, sched *scheduler.Scheduler) *Server {
+func New(cfg *config.Config, tsdb *db.TimescaleStore, sqlite *db.SQLiteStore, syncer *internal_sync.Syncer, sched *scheduler.Scheduler) *Server {
 	s := &Server{
 		cfg: cfg, tsdb: tsdb, sqlite: sqlite,
 		syncer: syncer, sched: sched,
@@ -44,6 +50,28 @@ func New(cfg *config.Config, tsdb *db.TimescaleStore, sqlite *db.SQLiteStore, sy
 	}
 	s.routes()
 	return s
+}
+
+// cachedRowCounts: query row counts, cache 30 detik biar ga lambat
+func (s *Server) cachedRowCounts(ctx context.Context) map[string]int {
+	s.countsMu.Lock()
+	defer s.countsMu.Unlock()
+
+	if s.countsCache != nil && time.Since(s.countsAt) < 30*time.Second {
+		return s.countsCache
+	}
+
+	counts, err := s.tsdb.RowCounts(ctx)
+	if err != nil {
+		// fallback ke cache lama
+		if s.countsCache != nil {
+			return s.countsCache
+		}
+		return map[string]int{}
+	}
+	s.countsCache = counts
+	s.countsAt = time.Now()
+	return counts
 }
 
 func (s *Server) routes() {
@@ -204,9 +232,13 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rowCounts, _ := s.tsdb.RowCounts(r.Context())
+	rowCounts := s.cachedRowCounts(r.Context())
 	lastSync, _ := s.tsdb.LatestSessionEnd(r.Context())
 	syncCount := s.sqlite.SyncCount()
+
+	// Real stats from DB (not hardcoded)
+	meetingCount := rowCounts["meetings"]
+	sessionCount := rowCounts["sessions"]
 
 	totalRows := 0
 	for _, c := range rowCounts {
@@ -215,8 +247,8 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 
 	html := s.renderPage(dashboardPage, map[string]interface{}{
 		"Year":      s.cfg.SyncYear,
-		"Meetings":  27,
-		"Sessions":  135,
+		"Meetings":  meetingCount,
+		"Sessions":  sessionCount,
 		"TotalRows": totalRows,
 		"SyncCount": syncCount,
 		"LastSync":  lastSync,
@@ -228,7 +260,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 // ─── Status API ───
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
-	rowCounts, _ := s.tsdb.RowCounts(r.Context())
+	rowCounts := s.cachedRowCounts(r.Context())
 	lastSync, _ := s.tsdb.LatestSessionEnd(r.Context())
 
 	resp := map[string]interface{}{
@@ -269,7 +301,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 // ─── Tables Partial ───
 
 func (s *Server) handleTables(w http.ResponseWriter, r *http.Request) {
-	rowCounts, _ := s.tsdb.RowCounts(r.Context())
+	rowCounts := s.cachedRowCounts(r.Context())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	for name, count := range rowCounts {
 		fmt.Fprintf(w, "<div class=\"rw\"><span class=\"n\">%s</span><span class=\"c\">%d</span></div>", name, count)
@@ -373,24 +405,45 @@ func (s *Server) handleNotifications(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	settings, _ := s.sqlite.GetAllSettings()
 
+	// DB config: prefer SQLite settings, fallback ke env (biar ga keliatan kosong)
+	dbHost := settings["db_host"]
+	if dbHost == "" {
+		dbHost = s.cfg.DBHost
+	}
+	dbPort := settings["db_port"]
+	if dbPort == "" {
+		dbPort = s.cfg.DBPort
+	}
+	dbUser := settings["db_user"]
+	if dbUser == "" {
+		dbUser = s.cfg.DBUser
+	}
+	dbName := settings["db_name"]
+	if dbName == "" {
+		dbName = s.cfg.DBName
+	}
+
 	vals := map[string]interface{}{
-		"db_host":     settings["db_host"],
-		"db_port":     settings["db_port"],
-		"db_user":     settings["db_user"],
+		"db_host":     dbHost,
+		"db_port":     dbPort,
+		"db_user":     dbUser,
 		"db_password": "",
-		"db_name":     settings["db_name"],
+		"db_name":     dbName,
 		"discord_webhook":  settings["notify_discord_webhook"],
 		"slack_webhook":    settings["notify_slack_webhook"],
 		"telegram_token":   settings["notify_telegram_token"],
 		"telegram_chat_id": settings["notify_telegram_chat_id"],
+		"discord_status":   "not-set",
+		"slack_status":     "not-set",
+		"telegram_status":  "not-set",
 	}
-	if v, ok := settings["notify_discord_webhook"]; ok && v != "" {
+	if settings["notify_discord_webhook"] != "" {
 		vals["discord_status"] = "connected"
 	}
-	if v, ok := settings["notify_slack_webhook"]; ok && v != "" {
+	if settings["notify_slack_webhook"] != "" {
 		vals["slack_status"] = "connected"
 	}
-	if v, ok := settings["notify_telegram_token"]; ok && v != "" {
+	if settings["notify_telegram_token"] != "" && settings["notify_telegram_chat_id"] != "" {
 		vals["telegram_status"] = "connected"
 	}
 
