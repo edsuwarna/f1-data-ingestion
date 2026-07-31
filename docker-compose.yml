@@ -7,12 +7,9 @@ services:
       - "8080:8080"
     env_file: .env
     volumes:
-      - f1-data:/data
+      - ./data:/data
     networks:
       - default
-
-volumes:
-  f1-data:
 
 networks:
   default:

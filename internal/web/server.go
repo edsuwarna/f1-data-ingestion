@@ -104,11 +104,13 @@ func (s *Server) basicAuth(next http.HandlerFunc) http.HandlerFunc {
 
 		userMatch := subtle.ConstantTimeCompare([]byte(user), []byte(s.cfg.DashboardUser)) == 1
 		passMatch := false
-		if s.cfg.DashboardPassBcrypt != "" {
+		if s.cfg.DashboardPassBcrypt == "" {
+			// No password hash configured — reject ALL access for safety
+			// (except allow if user is also empty — dev mode)
+			passMatch = user == "" && pass == ""
+		} else {
 			err := bcrypt.CompareHashAndPassword([]byte(s.cfg.DashboardPassBcrypt), []byte(pass))
 			passMatch = err == nil
-		} else {
-			passMatch = subtle.ConstantTimeCompare([]byte(pass), []byte(pass)) == 1 // placeholder
 		}
 
 		if !userMatch || !passMatch {
